@@ -15,6 +15,7 @@ import type {
   UserAccountPublic,
   UserRole,
 } from '../types/spendapul';
+import { normalizeEventConfig } from './format';
 
 const TOKEN_KEY = 'spendapul_auth_token';
 const USER_KEY = 'spendapul_auth_user';
@@ -74,7 +75,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  getConfigPublic: () => request<PublicConfig>('/api/config-public'),
+  getConfigPublic: async () => normalizeEventConfig(await request<PublicConfig>('/api/config-public')),
   getContent: () => request<PublicContent>('/api/content'),
   getPesertaPublic: () => request<MaskedPesertaPublic>('/api/peserta-public'),
   getBracket: () => request<MatchML[]>('/api/bracket'),
@@ -137,8 +138,10 @@ export const api = {
     request<MatchML[]>('/api/internal/match', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Admin
-  updateConfig: (patch: Partial<EventConfig>) =>
-    request<EventConfig>('/api/admin/config', { method: 'POST', body: JSON.stringify(patch) }),
+  updateConfig: async (patch: Partial<EventConfig>) =>
+    normalizeEventConfig(
+      await request<EventConfig>('/api/admin/config', { method: 'POST', body: JSON.stringify(patch) }),
+    ),
   uploadJuknisPdf: async (params: { id?: string; label?: string; kegiatan?: KegiatanType; file: File }) => {
     const token = getAuthToken();
     const qs = new URLSearchParams();

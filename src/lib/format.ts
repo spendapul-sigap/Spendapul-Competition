@@ -1,4 +1,30 @@
 import { useEffect, useState } from 'react';
+import type { EventConfig, JuaraMlItem, JuaraToItem } from '../types/spendapul';
+
+export function parseJsonArray<T>(val: unknown): T[] {
+  if (Array.isArray(val)) return val as T[];
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export function normalizeEventConfig<T extends EventConfig>(cfg: T): T {
+  return {
+    ...cfg,
+    juara_to_note: typeof cfg.juara_to_note === 'string' ? cfg.juara_to_note : '',
+    juara_ml_note: typeof cfg.juara_ml_note === 'string' ? cfg.juara_ml_note : '',
+    juara_to_list: parseJsonArray<JuaraToItem>(cfg.juara_to_list),
+    juara_ml_list: parseJsonArray<JuaraMlItem>(cfg.juara_ml_list),
+  };
+}
 
 export function formatTanggalIndo(dateStr: string): string {
   if (!dateStr) return '-';

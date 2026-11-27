@@ -894,6 +894,27 @@ async function startServer() {
             }))
           : db.config.alur_steps,
         juknis_pdfs: Array.isArray(patch.juknis_pdfs) ? patch.juknis_pdfs : db.config.juknis_pdfs,
+        juara_to_list: Array.isArray(patch.juara_to_list)
+          ? patch.juara_to_list.map((j, i) => ({
+              id: String(j?.id || `jto-${Date.now()}-${i}`),
+              peringkat: sanitizeCell(String(j?.peringkat || '')),
+              nama_peserta: sanitizeCell(String(j?.nama_peserta || '')),
+              asal_sd: sanitizeCell(String(j?.asal_sd || '')),
+              no_peserta: sanitizeCell(String(j?.no_peserta || '')),
+              nilai: sanitizeCell(String(j?.nilai || '')),
+              keterangan: sanitizeCell(String(j?.keterangan || '')),
+            }))
+          : db.config.juara_to_list,
+        juara_ml_list: Array.isArray(patch.juara_ml_list)
+          ? patch.juara_ml_list.map((j, i) => ({
+              id: String(j?.id || `jml-${Date.now()}-${i}`),
+              peringkat: sanitizeCell(String(j?.peringkat || '')),
+              nama_tim: sanitizeCell(String(j?.nama_tim || '')),
+              asal_sekolah: sanitizeCell(String(j?.asal_sekolah || '')),
+              kapten_atau_pemain: sanitizeCell(String(j?.kapten_atau_pemain || '')),
+              keterangan: sanitizeCell(String(j?.keterangan || '')),
+            }))
+          : db.config.juara_ml_list,
       };
       addAuditLog(db, actor, 'CONFIG_UPDATE', 'Config', 'Memperbarui pengaturan & konten tampilan acara');
       return db.config;

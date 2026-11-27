@@ -555,6 +555,10 @@ function getDefaultConfig_() {
         uploaded_at: '',
       },
     ],
+    juara_to_note: '',
+    juara_ml_note: '',
+    juara_to_list: [],
+    juara_ml_list: [],
   };
 }
 
@@ -1806,6 +1810,8 @@ function handleConfigUpdate_(body, session) {
     next.ml_rules_summary = trimLines(next.ml_rules_summary, current.ml_rules_summary);
     if (!Array.isArray(next.alur_steps)) next.alur_steps = current.alur_steps;
     if (!Array.isArray(next.juknis_pdfs)) next.juknis_pdfs = current.juknis_pdfs;
+    if (!Array.isArray(next.juara_to_list)) next.juara_to_list = current.juara_to_list;
+    if (!Array.isArray(next.juara_ml_list)) next.juara_ml_list = current.juara_ml_list;
 
     writeConfig_(ss, next);
     addAuditLog_(ss, session.username, 'CONFIG_UPDATE', 'Config', 'Memperbarui pengaturan & tampilan acara');

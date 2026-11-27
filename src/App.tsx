@@ -125,7 +125,7 @@ export default function App() {
       case '/bracket':
         return <BracketPage />;
       case '/hasil':
-        return <HasilPage />;
+        return <HasilPage config={config} />;
       case '/faq':
         return <FaqPage content={content} />;
       case '/galeri':

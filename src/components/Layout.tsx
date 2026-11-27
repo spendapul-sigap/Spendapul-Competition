@@ -26,6 +26,7 @@ export function Layout({ currentPath, onNavigate, config, children, hideFooter =
     { label: 'Mobile Legends', path: '/mobile-legends' },
     { label: 'Juknis', path: '/juknis' },
     { label: 'Jadwal', path: '/jadwal' },
+    { label: 'Juara', path: '/hasil' },
     { label: 'Cek Status', path: '/cek-status' },
   ];
 
@@ -202,6 +203,11 @@ export function Layout({ currentPath, onNavigate, config, children, hideFooter =
                   <li>
                     <a href="/bracket" onClick={(e) => handleLink(e, '/bracket')} className="hover:text-white transition-colors">
                       Bracket & Skor ML
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/hasil" onClick={(e) => handleLink(e, '/hasil')} className="hover:text-white transition-colors">
+                      Pengumuman Juara
                     </a>
                   </li>
                 </ul>

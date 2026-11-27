@@ -19,6 +19,25 @@ export interface JuknisPdfFile {
   uploaded_at: string;
 }
 
+export interface JuaraToItem {
+  id: string;
+  peringkat: string;
+  nama_peserta: string;
+  asal_sd: string;
+  no_peserta?: string;
+  nilai?: string;
+  keterangan?: string;
+}
+
+export interface JuaraMlItem {
+  id: string;
+  peringkat: string;
+  nama_tim: string;
+  asal_sekolah: string;
+  kapten_atau_pemain?: string;
+  keterangan?: string;
+}
+
 export interface EventConfig {
   event_name: string;
   tagline: string;
@@ -60,6 +79,10 @@ export interface EventConfig {
   footer_description: string;
   dashboard_notice: string;
   juknis_pdfs: JuknisPdfFile[];
+  juara_to_note: string;
+  juara_ml_note: string;
+  juara_to_list: JuaraToItem[];
+  juara_ml_list: JuaraMlItem[];
 }
 
 export interface PublicConfig extends EventConfig {

@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
+  Award,
   CheckCircle2,
   Clock,
   Download,
   ExternalLink,
+  Eye,
   FileText,
+  Gamepad2,
+  GraduationCap,
   LogOut,
   MessageCircle,
   Pencil,
@@ -12,6 +18,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  Trophy,
   Upload,
   X,
   XCircle,
@@ -25,6 +32,8 @@ import type {
   GaleriItem,
   HadiahItem,
   JadwalItem,
+  JuaraMlItem,
+  JuaraToItem,
   JuknisPdfFile,
   KegiatanType,
   PengumumanItem,
@@ -37,7 +46,7 @@ import type {
   UserRole,
 } from '../types/spendapul';
 
-type AdminTab = 'pendaftar' | 'konten' | 'pengaturan' | 'akun' | 'ekspor' | 'log';
+type AdminTab = 'pendaftar' | 'konten' | 'juara' | 'pengaturan' | 'akun' | 'ekspor' | 'log';
 type ContentSection = 'pengumuman' | 'jadwal' | 'juknis' | 'faq' | 'hadiah' | 'sponsor' | 'galeri';
 
 interface AdminPageProps {
@@ -107,6 +116,27 @@ export function AdminPage({ user, onNavigate, onLogout, onPublicUpdated }: Admin
 
   // Delete registration confirmation
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'try-out' | 'mobile-legends'; code: string } | null>(null);
+
+  // Winner announcement management state
+  const [juaraBranch, setJuaraBranch] = useState<'try-out' | 'mobile-legends'>('try-out');
+  const [juaraBusy, setJuaraBusy] = useState(false);
+  const [juaraToEditingId, setJuaraToEditingId] = useState<string | null>(null);
+  const [juaraToForm, setJuaraToForm] = useState({
+    peringkat: 'Juara 1',
+    nama_peserta: '',
+    asal_sd: '',
+    no_peserta: '',
+    nilai: '',
+    keterangan: '',
+  });
+  const [juaraMlEditingId, setJuaraMlEditingId] = useState<string | null>(null);
+  const [juaraMlForm, setJuaraMlForm] = useState({
+    peringkat: 'Juara 1',
+    nama_tim: '',
+    asal_sekolah: '',
+    kapten_atau_pemain: '',
+    keterangan: '',
+  });
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -186,6 +216,129 @@ export function AdminPage({ user, onNavigate, onLogout, onPublicUpdated }: Admin
       </div>
     );
   }
+
+  const saveWinnerPatch = async (patch: Partial<EventConfig>, successMessage: string) => {
+    if (!config || juaraBusy) return;
+    setJuaraBusy(true);
+    try {
+      const updated = await api.updateConfig(patch);
+      setConfig((prev) => (prev ? { ...prev, ...updated } : updated));
+      await onPublicUpdated();
+      showToast(successMessage);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan pengumuman juara.');
+    } finally {
+      setJuaraBusy(false);
+    }
+  };
+
+  const resetJuaraToForm = () => {
+    setJuaraToEditingId(null);
+    setJuaraToForm({
+      peringkat: 'Juara 1',
+      nama_peserta: '',
+      asal_sd: '',
+      no_peserta: '',
+      nilai: '',
+      keterangan: '',
+    });
+  };
+
+  const resetJuaraMlForm = () => {
+    setJuaraMlEditingId(null);
+    setJuaraMlForm({
+      peringkat: 'Juara 1',
+      nama_tim: '',
+      asal_sekolah: '',
+      kapten_atau_pemain: '',
+      keterangan: '',
+    });
+  };
+
+  const handleSaveJuaraTo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!config || !juaraToForm.peringkat.trim() || !juaraToForm.nama_peserta.trim()) {
+      showToast('Peringkat dan Nama Siswa wajib diisi.');
+      return;
+    }
+    const list = Array.isArray(config.juara_to_list) ? [...config.juara_to_list] : [];
+    const entry: JuaraToItem = {
+      id: juaraToEditingId || `jto-${Date.now().toString(36)}`,
+      peringkat: juaraToForm.peringkat.trim(),
+      nama_peserta: juaraToForm.nama_peserta.trim(),
+      asal_sd: juaraToForm.asal_sd.trim() || '-',
+      no_peserta: juaraToForm.no_peserta.trim(),
+      nilai: juaraToForm.nilai.trim(),
+      keterangan: juaraToForm.keterangan.trim(),
+    };
+    const idx = list.findIndex((x) => x.id === entry.id);
+    if (idx >= 0) list[idx] = entry;
+    else list.push(entry);
+
+    await saveWinnerPatch(
+      { juara_to_list: list },
+      juaraToEditingId ? 'Data juara Try Out diperbarui.' : 'Juara Try Out ditambahkan.',
+    );
+    resetJuaraToForm();
+  };
+
+  const handleDeleteJuaraTo = async (id: string) => {
+    if (!config) return;
+    const list = (config.juara_to_list || []).filter((x) => x.id !== id);
+    if (juaraToEditingId === id) resetJuaraToForm();
+    await saveWinnerPatch({ juara_to_list: list }, 'Data juara Try Out dihapus.');
+  };
+
+  const handleMoveJuaraTo = async (index: number, dir: -1 | 1) => {
+    if (!config) return;
+    const list = [...(config.juara_to_list || [])];
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    await saveWinnerPatch({ juara_to_list: list }, 'Urutan juara Try Out diperbarui.');
+  };
+
+  const handleSaveJuaraMl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!config || !juaraMlForm.peringkat.trim() || !juaraMlForm.nama_tim.trim()) {
+      showToast('Peringkat dan Nama Tim wajib diisi.');
+      return;
+    }
+    const list = Array.isArray(config.juara_ml_list) ? [...config.juara_ml_list] : [];
+    const entry: JuaraMlItem = {
+      id: juaraMlEditingId || `jml-${Date.now().toString(36)}`,
+      peringkat: juaraMlForm.peringkat.trim(),
+      nama_tim: juaraMlForm.nama_tim.trim(),
+      asal_sekolah: juaraMlForm.asal_sekolah.trim() || '-',
+      kapten_atau_pemain: juaraMlForm.kapten_atau_pemain.trim(),
+      keterangan: juaraMlForm.keterangan.trim(),
+    };
+    const idx = list.findIndex((x) => x.id === entry.id);
+    if (idx >= 0) list[idx] = entry;
+    else list.push(entry);
+
+    await saveWinnerPatch(
+      { juara_ml_list: list },
+      juaraMlEditingId ? 'Data juara Mobile Legends diperbarui.' : 'Juara Mobile Legends ditambahkan.',
+    );
+    resetJuaraMlForm();
+  };
+
+  const handleDeleteJuaraMl = async (id: string) => {
+    if (!config) return;
+    const list = (config.juara_ml_list || []).filter((x) => x.id !== id);
+    if (juaraMlEditingId === id) resetJuaraMlForm();
+    await saveWinnerPatch({ juara_ml_list: list }, 'Data juara Mobile Legends dihapus.');
+  };
+
+  const handleMoveJuaraMl = async (index: number, dir: -1 | 1) => {
+    if (!config) return;
+    const list = [...(config.juara_ml_list || [])];
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    await saveWinnerPatch({ juara_ml_list: list }, 'Urutan juara Mobile Legends diperbarui.');
+  };
 
   const handleVerifyTo = async (p: PesertaTO) => {
     try {
@@ -647,6 +800,7 @@ export function AdminPage({ user, onNavigate, onLogout, onPublicUpdated }: Admin
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-slate-100">
           {[
             { id: 'konten', label: 'Konten & Juknis PDF' },
+            { id: 'juara', label: 'Pengumuman Juara' },
             { id: 'pendaftar', label: `Pendaftar (${toList.length + mlList.length})` },
             { id: 'pengaturan', label: 'Pengaturan & Tampilan' },
             { id: 'akun', label: 'Akun Admin' },
@@ -1536,6 +1690,587 @@ export function AdminPage({ user, onNavigate, onLogout, onPublicUpdated }: Admin
               </div>
             </div>
           </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: PENGUMUMAN JUARA TRY OUT TKA SD & TURNAMEN MLBB */}
+        {tab === 'juara' && config && (
+          <div className="space-y-6">
+            {/* Banner Kontrol Publikasi */}
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-[#F26440]" />
+                  <h2 className="font-display font-bold text-lg text-[#1A2438]">
+                    Publikasi Pengumuman Juara Resmi
+                  </h2>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Aktifkan status terbit agar daftar juara Try Out TKA SD dan Turnamen Mobile Legends tampil di Beranda &amp; halaman Juara.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/hasil')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Lihat Halaman Juara</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={juaraBusy}
+                  onClick={() =>
+                    saveWinnerPatch(
+                      { show_hasil: !config.show_hasil },
+                      !config.show_hasil
+                        ? 'Pengumuman juara berhasil dipublikasikan ke halaman pengguna!'
+                        : 'Pengumuman juara disembunyikan (mode draf).',
+                    )
+                  }
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-60 ${
+                    config.show_hasil ? 'bg-[#16A34A] hover:bg-[#15803D]' : 'bg-[#1A2438] hover:bg-slate-800'
+                  }`}
+                >
+                  <span>{config.show_hasil ? 'Status: Dipublikasikan (Klik untuk Sembunyikan)' : 'Publikasikan Pengumuman Juara'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-tab Pilihan Cabang Lomba */}
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white border border-slate-200 rounded-xl w-fit">
+              <button
+                type="button"
+                onClick={() => setJuaraBranch('try-out')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  juaraBranch === 'try-out' ? 'bg-[#0D9488] text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Juara Try Out TKA SD ({(config.juara_to_list || []).length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setJuaraBranch('mobile-legends')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  juaraBranch === 'mobile-legends' ? 'bg-[#F26440] text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Gamepad2 className="w-4 h-4" />
+                <span>Juara Turnamen MLBB ({(config.juara_ml_list || []).length})</span>
+              </button>
+            </div>
+
+            {juaraBranch === 'try-out' ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Form Tambah / Edit Juara Try Out */}
+                <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4 h-fit">
+                  <form onSubmit={handleSaveJuaraTo} className="space-y-3 text-sm">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-display font-bold text-base text-[#1A2438]">
+                        {juaraToEditingId ? 'Edit Juara Try Out TKA SD' : 'Tambah Juara Try Out TKA SD'}
+                      </h3>
+                      {juaraToEditingId && (
+                        <button
+                          type="button"
+                          onClick={resetJuaraToForm}
+                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Batal</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {toList.filter((p) => p.status === 'VERIFIED').length > 0 && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          Isi Cepat dari Pendaftar Terverifikasi (Opsional)
+                        </label>
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            const found = toList.find((p) => p.reg_code === e.target.value);
+                            if (found) {
+                              setJuaraToForm((prev) => ({
+                                ...prev,
+                                nama_peserta: found.nama_lengkap,
+                                asal_sd: found.asal_sd,
+                                no_peserta: found.no_peserta || found.reg_code,
+                              }));
+                            }
+                            e.target.value = '';
+                          }}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                        >
+                          <option value="">-- Pilih peserta atau ketik manual di bawah --</option>
+                          {toList
+                            .filter((p) => p.status === 'VERIFIED')
+                            .map((p) => (
+                              <option key={p.reg_code} value={p.reg_code}>
+                                {p.no_peserta || p.reg_code} · {p.nama_lengkap} ({p.asal_sd})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Peringkat / Gelar</label>
+                        <input
+                          type="text"
+                          required
+                          list="peringkat-to-presets"
+                          value={juaraToForm.peringkat}
+                          onChange={(e) => setJuaraToForm((p) => ({ ...p, peringkat: e.target.value }))}
+                          placeholder="Juara 1"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                        />
+                        <datalist id="peringkat-to-presets">
+                          <option value="Juara 1" />
+                          <option value="Juara 2" />
+                          <option value="Juara 3" />
+                          <option value="Juara Harapan 1" />
+                          <option value="Juara Harapan 2" />
+                          <option value="Juara Harapan 3" />
+                          <option value="Nilai Tertinggi Matematika" />
+                          <option value="Nilai Tertinggi B. Indonesia" />
+                        </datalist>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">No. Peserta (Opsional)</label>
+                        <input
+                          type="text"
+                          value={juaraToForm.no_peserta}
+                          onChange={(e) => setJuaraToForm((p) => ({ ...p, no_peserta: e.target.value }))}
+                          placeholder="mis. 01-004"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Siswa Pemenang</label>
+                      <input
+                        type="text"
+                        required
+                        value={juaraToForm.nama_peserta}
+                        onChange={(e) => setJuaraToForm((p) => ({ ...p, nama_peserta: e.target.value }))}
+                        placeholder="Nama lengkap siswa"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Asal SD / MI</label>
+                        <input
+                          type="text"
+                          required
+                          value={juaraToForm.asal_sd}
+                          onChange={(e) => setJuaraToForm((p) => ({ ...p, asal_sd: e.target.value }))}
+                          placeholder="SDN 1 Pulung"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Nilai / Skor (Opsional)</label>
+                        <input
+                          type="text"
+                          value={juaraToForm.nilai}
+                          onChange={(e) => setJuaraToForm((p) => ({ ...p, nilai: e.target.value }))}
+                          placeholder="mis. 285 atau 95,5"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Hadiah / Keterangan (Opsional)</label>
+                      <input
+                        type="text"
+                        value={juaraToForm.keterangan}
+                        onChange={(e) => setJuaraToForm((p) => ({ ...p, keterangan: e.target.value }))}
+                        placeholder="mis. Tropi + Piagam + Uang Pembinaan Rp500.000"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={juaraBusy}
+                      className="w-full py-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white font-semibold cursor-pointer"
+                    >
+                      {juaraBusy ? 'Menyimpan...' : juaraToEditingId ? 'Simpan Perubahan Juara' : 'Tambah Juara Try Out'}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Daftar Juara + Catatan Try Out */}
+                <div className="lg:col-span-7 space-y-6">
+                  <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-display font-bold text-base text-[#1A2438]">
+                        Daftar Juara Try Out TKA SD ({(config.juara_to_list || []).length})
+                      </h3>
+                    </div>
+
+                    {(config.juara_to_list || []).length === 0 ? (
+                      <div className="py-10 px-4 text-center border border-dashed border-slate-200 rounded-xl text-sm text-slate-500">
+                        Belum ada data juara Try Out TKA SD yang ditambahkan.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {(config.juara_to_list || []).map((item, idx, arr) => (
+                          <div key={item.id} className="py-3.5 flex items-start justify-between gap-4">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 text-[#0D9488] text-xs font-bold">
+                                  <Award className="w-3 h-3" />
+                                  <span>{item.peringkat}</span>
+                                </span>
+                                {item.no_peserta && (
+                                  <span className="font-mono text-xs text-slate-500">No. {item.no_peserta}</span>
+                                )}
+                                {item.nilai && (
+                                  <span className="font-mono text-xs font-semibold text-[#1A2438]">
+                                    · Nilai: {item.nilai}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-semibold text-sm text-[#1A2438]">{item.nama_peserta}</p>
+                              <p className="text-xs text-slate-500">
+                                {item.asal_sd}
+                                {item.keterangan ? ` · ${item.keterangan}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0 || juaraBusy}
+                                onClick={() => handleMoveJuaraTo(idx, -1)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                title="Naikkan urutan"
+                              >
+                                <ArrowUp className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === arr.length - 1 || juaraBusy}
+                                onClick={() => handleMoveJuaraTo(idx, 1)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                title="Turunkan urutan"
+                              >
+                                <ArrowDown className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setJuaraToEditingId(item.id);
+                                  setJuaraToForm({
+                                    peringkat: item.peringkat,
+                                    nama_peserta: item.nama_peserta,
+                                    asal_sd: item.asal_sd,
+                                    no_peserta: item.no_peserta || '',
+                                    nilai: item.nilai || '',
+                                    keterangan: item.keterangan || '',
+                                  });
+                                }}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-[#1A2438] hover:bg-slate-100 cursor-pointer"
+                                title="Edit"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={juaraBusy}
+                                onClick={() => handleDeleteJuaraTo(item.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                title="Hapus"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3 text-sm">
+                    <label className="block font-display font-bold text-base text-[#1A2438]">
+                      Catatan / Pengumuman Tambahan Try Out (Opsional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={config.juara_to_note || ''}
+                      onChange={(e) => setConfig({ ...config, juara_to_note: e.target.value })}
+                      placeholder="Contoh: Penyerahan tropi & sertifikat dilaksanakan di SMP Negeri 2 Pulung pada hari Senin pukul 08.00 WIB..."
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={juaraBusy}
+                        onClick={() =>
+                          saveWinnerPatch(
+                            { juara_to_note: config.juara_to_note || '' },
+                            'Catatan pengumuman Try Out berhasil disimpan.',
+                          )
+                        }
+                        className="px-4 py-2 rounded-lg bg-[#1A2438] hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Simpan Catatan Try Out
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Form Tambah / Edit Juara MLBB */}
+                <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4 h-fit">
+                  <form onSubmit={handleSaveJuaraMl} className="space-y-3 text-sm">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-display font-bold text-base text-[#1A2438]">
+                        {juaraMlEditingId ? 'Edit Juara Turnamen MLBB' : 'Tambah Juara Turnamen MLBB'}
+                      </h3>
+                      {juaraMlEditingId && (
+                        <button
+                          type="button"
+                          onClick={resetJuaraMlForm}
+                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Batal</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {mlList.filter((t) => t.status === 'VERIFIED').length > 0 && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          Isi Cepat dari Tim Terverifikasi (Opsional)
+                        </label>
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            const found = mlList.find((t) => t.reg_code === e.target.value);
+                            if (found) {
+                              setJuaraMlForm((prev) => ({
+                                ...prev,
+                                nama_tim: found.nama_tim,
+                                asal_sekolah: found.asal_sekolah,
+                                kapten_atau_pemain: found.nama_kapten,
+                              }));
+                            }
+                            e.target.value = '';
+                          }}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                        >
+                          <option value="">-- Pilih tim atau ketik manual di bawah --</option>
+                          {mlList
+                            .filter((t) => t.status === 'VERIFIED')
+                            .map((t) => (
+                              <option key={t.reg_code} value={t.reg_code}>
+                                {t.reg_code} · {t.nama_tim} ({t.asal_sekolah})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Peringkat / Gelar</label>
+                      <input
+                        type="text"
+                        required
+                        list="peringkat-ml-presets"
+                        value={juaraMlForm.peringkat}
+                        onChange={(e) => setJuaraMlForm((p) => ({ ...p, peringkat: e.target.value }))}
+                        placeholder="Juara 1"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                      <datalist id="peringkat-ml-presets">
+                        <option value="Juara 1" />
+                        <option value="Juara 2" />
+                        <option value="Juara 3" />
+                        <option value="Juara 4" />
+                        <option value="MVP Final" />
+                        <option value="Best Savage / Kill Terbanyak" />
+                      </datalist>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Tim MLBB</label>
+                      <input
+                        type="text"
+                        required
+                        value={juaraMlForm.nama_tim}
+                        onChange={(e) => setJuaraMlForm((p) => ({ ...p, nama_tim: e.target.value }))}
+                        placeholder="mis. Spendapul Esport A"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Asal Sekolah</label>
+                      <input
+                        type="text"
+                        required
+                        value={juaraMlForm.asal_sekolah}
+                        onChange={(e) => setJuaraMlForm((p) => ({ ...p, asal_sekolah: e.target.value }))}
+                        placeholder="SMPN 2 Pulung"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        Nama Kapten / Pemain MVP (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={juaraMlForm.kapten_atau_pemain}
+                        onChange={(e) => setJuaraMlForm((p) => ({ ...p, kapten_atau_pemain: e.target.value }))}
+                        placeholder="mis. Kapten: Andi / Nickname MVP"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Hadiah / Keterangan (Opsional)</label>
+                      <input
+                        type="text"
+                        value={juaraMlForm.keterangan}
+                        onChange={(e) => setJuaraMlForm((p) => ({ ...p, keterangan: e.target.value }))}
+                        placeholder="mis. Tropi Bergilir + Piagam + Rp750.000"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={juaraBusy}
+                      className="w-full py-2.5 rounded-lg bg-[#F26440] hover:bg-[#DC4E2B] disabled:opacity-60 text-white font-semibold cursor-pointer"
+                    >
+                      {juaraBusy ? 'Menyimpan...' : juaraMlEditingId ? 'Simpan Perubahan Juara' : 'Tambah Juara MLBB'}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Daftar Juara + Catatan MLBB */}
+                <div className="lg:col-span-7 space-y-6">
+                  <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+                    <h3 className="font-display font-bold text-base text-[#1A2438]">
+                      Daftar Juara Turnamen Mobile Legends ({(config.juara_ml_list || []).length})
+                    </h3>
+
+                    {(config.juara_ml_list || []).length === 0 ? (
+                      <div className="py-10 px-4 text-center border border-dashed border-slate-200 rounded-xl text-sm text-slate-500">
+                        Belum ada data juara Turnamen Mobile Legends yang ditambahkan.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {(config.juara_ml_list || []).map((item, idx, arr) => (
+                          <div key={item.id} className="py-3.5 flex items-start justify-between gap-4">
+                            <div className="space-y-1 min-w-0">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-50 text-[#F26440] text-xs font-bold">
+                                <Trophy className="w-3 h-3" />
+                                <span>{item.peringkat}</span>
+                              </span>
+                              <p className="font-semibold text-sm text-[#1A2438]">{item.nama_tim}</p>
+                              <p className="text-xs text-slate-500">
+                                {item.asal_sekolah}
+                                {item.kapten_atau_pemain ? ` · ${item.kapten_atau_pemain}` : ''}
+                                {item.keterangan ? ` · ${item.keterangan}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0 || juaraBusy}
+                                onClick={() => handleMoveJuaraMl(idx, -1)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                title="Naikkan urutan"
+                              >
+                                <ArrowUp className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === arr.length - 1 || juaraBusy}
+                                onClick={() => handleMoveJuaraMl(idx, 1)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                title="Turunkan urutan"
+                              >
+                                <ArrowDown className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setJuaraMlEditingId(item.id);
+                                  setJuaraMlForm({
+                                    peringkat: item.peringkat,
+                                    nama_tim: item.nama_tim,
+                                    asal_sekolah: item.asal_sekolah,
+                                    kapten_atau_pemain: item.kapten_atau_pemain || '',
+                                    keterangan: item.keterangan || '',
+                                  });
+                                }}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-[#1A2438] hover:bg-slate-100 cursor-pointer"
+                                title="Edit"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={juaraBusy}
+                                onClick={() => handleDeleteJuaraMl(item.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                title="Hapus"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3 text-sm">
+                    <label className="block font-display font-bold text-base text-[#1A2438]">
+                      Catatan / Pengumuman Tambahan Turnamen MLBB (Opsional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={config.juara_ml_note || ''}
+                      onChange={(e) => setConfig({ ...config, juara_ml_note: e.target.value })}
+                      placeholder="Contoh: Selamat kepada seluruh tim pemenang! Pengambilan hadiah & sertifikat..."
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={juaraBusy}
+                        onClick={() =>
+                          saveWinnerPatch(
+                            { juara_ml_note: config.juara_ml_note || '' },
+                            'Catatan pengumuman MLBB berhasil disimpan.',
+                          )
+                        }
+                        className="px-4 py-2 rounded-lg bg-[#1A2438] hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Simpan Catatan MLBB
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         )}

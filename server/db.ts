@@ -208,6 +208,10 @@ function createInitialData(): DatabaseSchema {
           uploaded_at: '',
         },
       ],
+      juara_to_note: '',
+      juara_ml_note: '',
+      juara_to_list: [],
+      juara_ml_list: [],
     },
     peserta_to: [],
     tim_ml: [],
@@ -413,6 +417,12 @@ export function loadDb(): DatabaseSchema {
     juknis_pdfs: Array.isArray(parsed.config?.juknis_pdfs)
       ? parsed.config.juknis_pdfs
       : defaults.config.juknis_pdfs,
+    juara_to_list: Array.isArray(parsed.config?.juara_to_list)
+      ? parsed.config.juara_to_list
+      : defaults.config.juara_to_list,
+    juara_ml_list: Array.isArray(parsed.config?.juara_ml_list)
+      ? parsed.config.juara_ml_list
+      : defaults.config.juara_ml_list,
   };
   dbCache = parsed;
   return dbCache;

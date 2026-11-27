@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ArrowRight, Calendar, ChevronDown, ChevronRight, FileText, MapPin, Trophy, Users } from 'lucide-react';
-import { formatTanggalIndo, useCountdown } from '../lib/format';
+import { formatTanggalIndo, parseJsonArray, useCountdown } from '../lib/format';
 import { APP_IMAGES } from '../lib/images';
-import type { PublicConfig, PublicContent } from '../types/spendapul';
+import type { JuaraMlItem, JuaraToItem, PublicConfig, PublicContent } from '../types/spendapul';
 
 interface LandingPageProps {
   config: PublicConfig | null;
@@ -16,6 +16,10 @@ export function LandingPage({ config, content, onNavigate }: LandingPageProps) {
 
   const toPct = config ? Math.min(100, Math.round((config.count_to_active / Math.max(1, config.quota_to)) * 100)) : 0;
   const mlPct = config ? Math.min(100, Math.round((config.count_ml_active / Math.max(1, config.quota_ml)) * 100)) : 0;
+
+  const juaraTo = parseJsonArray<JuaraToItem>(config?.juara_to_list);
+  const juaraMl = parseJsonArray<JuaraMlItem>(config?.juara_ml_list);
+  const showJuaraBanner = Boolean(config?.show_hasil && (juaraTo.length > 0 || juaraMl.length > 0));
 
   const pdfList = config?.juknis_pdfs || [];
   const tryoutPdf =
@@ -95,10 +99,11 @@ export function LandingPage({ config, content, onNavigate }: LandingPageProps) {
 
               <button
                 type="button"
-                onClick={() => onNavigate('/cek-status')}
+                onClick={() => onNavigate('/hasil')}
                 className="inline-flex items-center gap-1.5 text-sm sm:text-base font-semibold text-[#1A2438] hover:text-[#F26440] transition-colors cursor-pointer"
               >
-                <span>Cek Status Peserta</span>
+                <Trophy className="w-4 h-4 text-[#F26440]" />
+                <span>Pengumuman Juara</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -169,6 +174,95 @@ export function LandingPage({ config, content, onNavigate }: LandingPageProps) {
           </div>
         </div>
       </section>
+
+      {showJuaraBanner && (
+        <section className="bg-[#FFF9F6] border-t border-orange-200/70 py-12 lg:py-16">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F26440]">
+                  <Trophy className="w-4 h-4" />
+                  <span>Pengumuman Juara Resmi</span>
+                </p>
+                <h2 className="mt-1 font-display font-bold text-2xl sm:text-3xl text-[#1A2438] tracking-tight">
+                  Daftar Juara {config?.event_name || 'Spendapul Competition 2026'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/hasil')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1A2438] hover:bg-slate-800 text-white text-sm font-semibold self-start md:self-auto cursor-pointer"
+              >
+                <span>Lihat Pengumuman Lengkap</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Juara Try Out TKA SD */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0D9488]">Cabang Akademik</p>
+                    <h3 className="font-display font-bold text-lg text-[#1A2438]">Juara Try Out TKA SD</h3>
+                  </div>
+                  <Trophy className="w-5 h-5 text-[#0D9488] shrink-0" />
+                </div>
+                {juaraTo.length === 0 ? (
+                  <p className="text-sm text-slate-500">Daftar juara Try Out TKA SD akan segera diperbarui.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {juaraTo.slice(0, 5).map((j, idx) => (
+                      <div key={j.id || idx} className="py-2.5 flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="inline-block text-xs font-bold text-[#0D9488]">{j.peringkat}</span>
+                          <p className="font-display font-bold text-sm text-[#1A2438] truncate">{j.nama_peserta}</p>
+                          <p className="text-xs text-slate-500 truncate">{j.asal_sd}</p>
+                        </div>
+                        {j.nilai && (
+                          <div className="text-right shrink-0">
+                            <span className="text-[11px] text-slate-400 block">Nilai</span>
+                            <span className="font-mono text-sm font-bold text-[#1A2438]">{j.nilai}</span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Juara Turnamen MLBB */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <p className="text-xs font-semibold text-[#F26440]">Cabang Esport</p>
+                    <h3 className="font-display font-bold text-lg text-[#1A2438]">Juara Turnamen Mobile Legends</h3>
+                  </div>
+                  <Trophy className="w-5 h-5 text-[#F26440] shrink-0" />
+                </div>
+                {juaraMl.length === 0 ? (
+                  <p className="text-sm text-slate-500">Daftar juara Turnamen MLBB akan segera diperbarui.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {juaraMl.slice(0, 5).map((j, idx) => (
+                      <div key={j.id || idx} className="py-2.5 flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="inline-block text-xs font-bold text-[#F26440]">{j.peringkat}</span>
+                          <p className="font-display font-bold text-sm text-[#1A2438] truncate">{j.nama_tim}</p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {j.asal_sekolah}
+                            {j.kapten_atau_pemain ? ` · ${j.kapten_atau_pemain}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 2. DUA KARTU KEGIATAN */}
       <section id="kegiatan" className="bg-slate-50 border-y border-slate-200/70 py-16 lg:py-20">

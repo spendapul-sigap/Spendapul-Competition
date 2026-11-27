@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Download, ExternalLink, FileText, MapPin, MessageCircle, Search, Trophy } from 'lucide-react';
+import { Award, ChevronDown, Download, ExternalLink, FileText, Gamepad2, GraduationCap, MapPin, MessageCircle, Search, Trophy } from 'lucide-react';
 import { api } from '../lib/api';
-import { buildWaLink, formatTanggalIndo, normalizeWaDisplay } from '../lib/format';
+import { buildWaLink, formatTanggalIndo, normalizeWaDisplay, parseJsonArray } from '../lib/format';
 import { getGalleryImage } from '../lib/images';
-import type { HasilTO, JuknisPdfFile, MaskedPesertaPublic, MatchML, PublicConfig, PublicContent } from '../types/spendapul';
+import type { HasilTO, JuaraMlItem, JuaraToItem, JuknisPdfFile, MaskedPesertaPublic, MatchML, PublicConfig, PublicContent } from '../types/spendapul';
 
 function formatFileSize(bytes: number): string {
   if (!bytes || bytes <= 0) return '';
@@ -461,7 +461,8 @@ export function BracketPage() {
   );
 }
 
-export function HasilPage() {
+export function HasilPage({ config }: { config?: PublicConfig | null }) {
+  const [filter, setFilter] = useState<'semua' | 'try-out' | 'mobile-legends'>('semua');
   const [data, setData] = useState<{
     published: boolean;
     hasil_to: HasilTO[];
@@ -472,70 +473,252 @@ export function HasilPage() {
     api.getHasil().then(setData).catch(() => {});
   }, []);
 
+  const isPublished = Boolean(config?.show_hasil || data?.published);
+  const juaraToList = parseJsonArray<JuaraToItem>(config?.juara_to_list);
+  const juaraMlList = parseJsonArray<JuaraMlItem>(config?.juara_ml_list);
+  const fallbackMl = data?.juara_ml || [];
+  const hasilToRows = data?.hasil_to || [];
+
+  const effectiveMlList: JuaraMlItem[] =
+    juaraMlList.length > 0
+      ? juaraMlList
+      : fallbackMl.map((m, i) => ({
+          id: `ml-auto-${i}`,
+          peringkat: m.peringkat,
+          nama_tim: m.nama_tim,
+          asal_sekolah: '-',
+        }));
+
+  const getRankBadgeClass = (peringkat: string) => {
+    const lower = peringkat.toLowerCase();
+    if (lower.includes('1') || lower.includes('pertama') || lower.includes('mvp')) {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (lower.includes('2') || lower.includes('kedua')) {
+      return 'bg-slate-100 text-slate-700 border-slate-300';
+    }
+    if (lower.includes('3') || lower.includes('ketiga')) {
+      return 'bg-orange-50 text-[#C2410C] border-orange-200';
+    }
+    return 'bg-teal-50 text-[#0F766E] border-teal-200';
+  };
+
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-12 space-y-8">
-      <div>
-        <p className="text-sm font-semibold text-[#F26440]">Rekapitulasi Resmi</p>
-        <h1 className="mt-1 font-display font-extrabold text-3xl text-[#1A2438]">Hasil Try Out &amp; Juara Lomba</h1>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-[#F26440]">Pengumuman Resmi Panitia</p>
+          <h1 className="mt-1 font-display font-extrabold text-3xl text-[#1A2438]">
+            Pengumuman Juara {config?.event_name || 'Spendapul Competition 2026'}
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Daftar resmi pemenang Try Out TKA SD dan Turnamen Mobile Legends {config?.school_name || 'SMP Negeri 2 Pulung'}.
+          </p>
+        </div>
+
+        {isPublished && (
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit shrink-0">
+            {[
+              { id: 'semua', label: 'Semua' },
+              { id: 'try-out', label: 'Try Out TKA SD' },
+              { id: 'mobile-legends', label: 'Turnamen MLBB' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id as 'semua' | 'try-out' | 'mobile-legends')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  filter === item.id ? 'bg-white text-[#1A2438] shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {!data?.published ? (
+      {!isPublished ? (
         <div className="border border-slate-200 rounded-2xl p-8 bg-slate-50 text-center space-y-2">
-          <Trophy className="w-8 h-8 text-slate-400 mx-auto" />
-          <h2 className="font-display font-bold text-xl text-[#1A2438]">Hasil Belum Dipublikasikan</h2>
+          <Trophy className="w-9 h-9 text-slate-400 mx-auto" />
+          <h2 className="font-display font-bold text-xl text-[#1A2438]">Pengumuman Juara Belum Dipublikasikan</h2>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            Rekapitulasi skor Try Out TKA SD dan daftar juara Mobile Legends akan dibuka oleh panitia setelah seluruh
-            rangkaian acara selesai dilaksanakan.
+            Daftar juara Try Out TKA SD dan Turnamen Mobile Legends akan diumumkan panitia setelah seluruh rangkaian
+            perlombaan dan rekapitulasi nilai selesai.
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
-          {data.juara_ml.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {data.juara_ml.map((j) => (
-                <div key={j.peringkat} className="border border-slate-200 rounded-2xl p-6 bg-white">
-                  <p className="text-xs font-semibold text-[#F26440]">{j.peringkat} Mobile Legends</p>
-                  <p className="mt-1 font-display font-bold text-xl text-[#1A2438]">{j.nama_tim}</p>
+        <div className="space-y-10">
+          {/* BAGIAN 1: PENGUMUMAN JUARA TRY OUT TKA SD */}
+          {(filter === 'semua' || filter === 'try-out') && (
+            <section className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center shrink-0">
+                  <GraduationCap className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#0D9488]">Cabang Akademik</p>
+                  <h2 className="font-display font-bold text-xl sm:text-2xl text-[#1A2438]">
+                    Pengumuman Juara Try Out TKA SD
+                  </h2>
                 </div>
-              ))}
-            </div>
+              </div>
+
+              {config?.juara_to_note && (
+                <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200 text-sm text-teal-950 leading-relaxed whitespace-pre-line">
+                  {config.juara_to_note}
+                </div>
+              )}
+
+              {juaraToList.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {juaraToList.map((j, idx) => (
+                    <div
+                      key={j.id || idx}
+                      className="border border-slate-200 rounded-2xl p-5 bg-white flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${getRankBadgeClass(
+                              j.peringkat,
+                            )}`}
+                          >
+                            <Award className="w-3.5 h-3.5" />
+                            <span>{j.peringkat}</span>
+                          </span>
+                          {j.no_peserta && (
+                            <span className="font-mono text-xs text-slate-500">No. {j.no_peserta}</span>
+                          )}
+                        </div>
+                        <div>
+                          <h3 className="font-display font-bold text-lg text-[#1A2438]">{j.nama_peserta}</h3>
+                          <p className="text-sm text-slate-600">{j.asal_sd}</p>
+                        </div>
+                      </div>
+
+                      {(j.nilai || j.keterangan) && (
+                        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          {j.nilai ? (
+                            <span className="font-mono font-bold text-[#0D9488]">Nilai Akhir: {j.nilai}</span>
+                          ) : (
+                            <span />
+                          )}
+                          {j.keterangan && <span className="text-slate-600 font-medium">{j.keterangan}</span>}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : hasilToRows.length === 0 ? (
+                <div className="border border-slate-200 rounded-2xl p-6 bg-slate-50 text-sm text-slate-500 text-center">
+                  Daftar juara Try Out TKA SD belum diinput oleh panitia.
+                </div>
+              ) : null}
+
+              {hasilToRows.length > 0 && (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                  <div className="px-6 py-4 border-b border-slate-200">
+                    <h3 className="font-display font-bold text-base text-[#1A2438]">Rekap Skor Try Out TKA SD</h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+                        <tr>
+                          <th className="py-3 px-4">Rank</th>
+                          <th className="py-3 px-4">No. Peserta</th>
+                          <th className="py-3 px-4">Nama Siswa</th>
+                          <th className="py-3 px-4">Asal SD</th>
+                          <th className="py-3 px-4 text-right">B. Indo</th>
+                          <th className="py-3 px-4 text-right">Matematika</th>
+                          <th className="py-3 px-4 text-right">Lainnya</th>
+                          <th className="py-3 px-4 text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {hasilToRows.map((h) => (
+                          <tr key={h.reg_code}>
+                            <td className="py-3 px-4 font-mono font-bold text-[#0D9488]">#{h.ranking}</td>
+                            <td className="py-3 px-4 font-mono text-xs">{h.no_peserta}</td>
+                            <td className="py-3 px-4 font-semibold text-[#1A2438]">{h.nama}</td>
+                            <td className="py-3 px-4 text-slate-600">{h.asal_sd}</td>
+                            <td className="py-3 px-4 font-mono text-right">{h.skor_bhs_indonesia}</td>
+                            <td className="py-3 px-4 font-mono text-right">{h.skor_matematika}</td>
+                            <td className="py-3 px-4 font-mono text-right">{h.skor_lainnya}</td>
+                            <td className="py-3 px-4 font-mono font-bold text-right text-[#1A2438]">{h.total}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </section>
           )}
 
-          <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
-            <div className="px-6 py-4 border-b border-slate-200">
-              <h2 className="font-display font-bold text-lg text-[#1A2438]">Peringkat Try Out TKA SD</h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
-                  <tr>
-                    <th className="py-3 px-4">Rank</th>
-                    <th className="py-3 px-4">No. Peserta</th>
-                    <th className="py-3 px-4">Nama Siswa</th>
-                    <th className="py-3 px-4">Asal SD</th>
-                    <th className="py-3 px-4 text-right">B. Indo</th>
-                    <th className="py-3 px-4 text-right">Matematika</th>
-                    <th className="py-3 px-4 text-right">Lainnya</th>
-                    <th className="py-3 px-4 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.hasil_to.map((h) => (
-                    <tr key={h.reg_code}>
-                      <td className="py-3 px-4 font-mono font-bold text-[#0D9488]">#{h.ranking}</td>
-                      <td className="py-3 px-4 font-mono text-xs">{h.no_peserta}</td>
-                      <td className="py-3 px-4 font-semibold text-[#1A2438]">{h.nama}</td>
-                      <td className="py-3 px-4 text-slate-600">{h.asal_sd}</td>
-                      <td className="py-3 px-4 font-mono text-right">{h.skor_bhs_indonesia}</td>
-                      <td className="py-3 px-4 font-mono text-right">{h.skor_matematika}</td>
-                      <td className="py-3 px-4 font-mono text-right">{h.skor_lainnya}</td>
-                      <td className="py-3 px-4 font-mono font-bold text-right text-[#1A2438]">{h.total}</td>
-                    </tr>
+          {/* BAGIAN 2: PENGUMUMAN JUARA TURNAMEN MOBILE LEGENDS */}
+          {(filter === 'semua' || filter === 'mobile-legends') && (
+            <section className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-orange-50 text-[#F26440] flex items-center justify-center shrink-0">
+                  <Gamepad2 className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#F26440]">Cabang Esport</p>
+                  <h2 className="font-display font-bold text-xl sm:text-2xl text-[#1A2438]">
+                    Pengumuman Juara Turnamen Mobile Legends
+                  </h2>
+                </div>
+              </div>
+
+              {config?.juara_ml_note && (
+                <div className="p-4 rounded-xl bg-orange-50/70 border border-orange-200 text-sm text-orange-950 leading-relaxed whitespace-pre-line">
+                  {config.juara_ml_note}
+                </div>
+              )}
+
+              {effectiveMlList.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {effectiveMlList.map((j, idx) => (
+                    <div
+                      key={j.id || idx}
+                      className="border border-slate-200 rounded-2xl p-5 bg-white flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${getRankBadgeClass(
+                            j.peringkat,
+                          )}`}
+                        >
+                          <Trophy className="w-3.5 h-3.5" />
+                          <span>{j.peringkat}</span>
+                        </span>
+                        <div>
+                          <h3 className="font-display font-bold text-lg text-[#1A2438]">{j.nama_tim}</h3>
+                          <p className="text-sm text-slate-600">{j.asal_sekolah}</p>
+                        </div>
+                      </div>
+
+                      {(j.kapten_atau_pemain || j.keterangan) && (
+                        <div className="pt-3 border-t border-slate-100 space-y-1 text-xs">
+                          {j.kapten_atau_pemain && (
+                            <p className="text-slate-600">
+                              <span className="font-semibold text-[#1A2438]">Kapten / MVP:</span> {j.kapten_atau_pemain}
+                            </p>
+                          )}
+                          {j.keterangan && <p className="text-[#F26440] font-semibold">{j.keterangan}</p>}
+                        </div>
+                      )}
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded-2xl p-6 bg-slate-50 text-sm text-slate-500 text-center">
+                  Daftar juara Turnamen Mobile Legends belum diinput oleh panitia.
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>
